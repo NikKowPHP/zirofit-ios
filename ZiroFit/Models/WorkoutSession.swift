@@ -38,6 +38,21 @@ final class WorkoutSession: Model {
         return endTime - startTime
     }
     
+    var startDate: Date {
+        get { Date(timeIntervalSince1970: startTime) }
+        set { startTime = newValue.timeIntervalSince1970 }
+    }
+    
+    var endDate: Date? {
+        get {
+            guard let endTime = endTime else { return nil }
+            return Date(timeIntervalSince1970: endTime)
+        }
+        set {
+            endTime = newValue?.timeIntervalSince1970
+        }
+    }
+    
     // MARK: - Initialization
     
     init(

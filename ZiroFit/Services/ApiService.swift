@@ -213,7 +213,9 @@ final class ApiService {
             try container.encode(id, forKey: .id)
             try container.encode(type, forKey: .type)
             try container.encode(entity, forKey: .entity)
-            try container.encode(JSONSerialization.data(withJSONObject: data), forKey: .data)
+            let payload = try JSONSerialization.data(withJSONObject: data)
+            let payloadString = String(data: payload, encoding: .utf8)
+            try container.encode(payloadString, forKey: .data)
             try container.encode(createdAt, forKey: .createdAt)
         }
         
@@ -222,8 +224,13 @@ final class ApiService {
             id = try container.decode(String.self, forKey: .id)
             type = try container.decode(OperationType.self, forKey: .type)
             entity = try container.decode(String.self, forKey: .entity)
-            let dataData = try container.decode(Data.self, forKey: .data)
-            data = try JSONSerialization.jsonObject(with: dataData) as? [String: Any] ?? [:]
+            let dataString = try container.decode(String.self, forKey: .data)
+            if let dataPayload = dataString.data(using: .utf8),
+               let dict = try JSONSerialization.jsonObject(with: dataPayload) as? [String: Any] {
+                data = dict
+            } else {
+                data = [:]
+            }
             createdAt = try container.decode(Date.self, forKey: .createdAt)
         }
     }
@@ -234,6 +241,8 @@ final class ApiService {
         try await database.write { db in
             try db.insert(operation, into: "pending_operations")
         }
+        
+        await SyncService.shared.refreshPendingOperationCount()
     }
     
     // Note: processPendingOperations removed - sync is now handled by SyncService

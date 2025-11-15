@@ -1,38 +1,59 @@
 import SwiftUI
+import PhotosUI
 import WatermelonDB
 
 struct ClientDetailView: View {
     @StateObject private var viewModel: ClientDetailViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var showEditView = false
-    @State private var showWorkoutHistory = false
+    @State private var selectedTab = 0
     
     init(client: Client) {
         _viewModel = StateObject(wrappedValue: ClientDetailViewModel(client: client))
     }
     
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                // Header with profile and stats
-                headerView
-                    .padding()
-                    .background(Color(.systemGroupedBackground))
+        VStack(spacing: 0) {
+            // Header with profile and stats
+            headerView
+                .padding()
+                .background(Color(.systemGroupedBackground))
+            
+            // Stats cards
+            statsView
+                .padding(.horizontal)
+                .offset(y: -20)
+                .padding(.bottom, -20)
+            
+            // Tab View
+            TabView(selection: $selectedTab) {
+                // Overview Tab
+                OverviewTabView(viewModel: viewModel)
+                    .tag(0)
+                    .tabItem {
+                        Label("Overview", systemImage: "person.fill")
+                    }
                 
-                // Stats cards
-                statsView
-                    .padding(.horizontal)
-                    .offset(y: -20)
+                // Measurements Tab
+                MeasurementsTabView(client: viewModel.client)
+                    .tag(1)
+                    .tabItem {
+                        Label("Measurements", systemImage: "ruler")
+                    }
                 
-                // Client details
-                detailsView
-                    .padding()
+                // Photos Tab
+                PhotosTabView(client: viewModel.client)
+                    .tag(2)
+                    .tabItem {
+                        Label("Photos", systemImage: "photo")
+                    }
                 
-                // Recent workouts
-                recentWorkoutsView
-                    .padding(.top, 8)
-                
-                Spacer()
+                // Workouts Tab
+                WorkoutsTabView(client: viewModel.client)
+                    .tag(3)
+                    .tabItem {
+                        Label("Workouts", systemImage: "dumbbell.fill")
+                    }
             }
         }
         .navigationTitle("Client Details")
@@ -40,6 +61,10 @@ struct ClientDetailView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Menu {
+                    Button(action: { showEditView = true }) {
+                        Label("Edit Client", systemImage: "pencil")
+                    }
+                    
                     Button(role: .destructive) {
                         viewModel.showDeleteConfirmation = true
                     } label: {
@@ -153,116 +178,6 @@ struct ClientDetailView: View {
         }
     }
     
-    private var detailsView: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            // Section header
-            HStack {
-                Text("Client Details")
-                    .font(.headline)
-                
-                Spacer()
-                
-                Button(action: { showEditView = true }) {
-                    Text("Edit")
-                        .font(.subheadline)
-                }
-            }
-            
-            // Details grid
-            VStack(spacing: 12) {
-                if let user = viewModel.user {
-                    DetailRow(icon: "envelope", label: "Email", value: user.email)
-                    
-                    if let phone = user.phone, !phone.isEmpty {
-                        DetailRow(icon: "phone", label: "Phone", value: phone)
-                    }
-                    
-                    if let birthday = user.birthDate {
-                        DetailRow(
-                            icon: "calendar",
-                            label: "Birthday",
-                            value: birthday.formatted(date: .long, time: .omitted)
-                        )
-                    }
-                }
-                
-                if !viewModel.notes.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Label("Notes", systemImage: "note.text")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                        
-                        Text(viewModel.notes)
-                            .font(.body)
-                            .padding(.leading, 24)
-                            .padding(.top, 4)
-                    }
-                }
-            }
-            .padding()
-            .background(Color(.secondarySystemGroupedBackground))
-            .cornerRadius(12)
-        }
-    }
-    
-    private var recentWorkoutsView: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Recent Workouts")
-                    .font(.headline)
-                
-                Spacer()
-                
-                if !viewModel.workoutSessions.isEmpty {
-                    Button("View All") {
-                        showWorkoutHistory = true
-                    }
-                    .font(.subheadline)
-                }
-            }
-            .padding(.horizontal)
-            
-            if viewModel.workoutSessions.isEmpty {
-                emptyWorkoutsView
-            } else {
-                ForEach(viewModel.workoutSessions.prefix(3)) { session in
-                    WorkoutSessionRow(session: session)
-                }
-                .padding(.horizontal)
-            }
-        }
-    }
-    
-    private var emptyWorkoutsView: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "dumbbell")
-                .font(.system(size: 40))
-                .foregroundColor(.secondary)
-                .opacity(0.5)
-            
-            Text("No Workouts Yet")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-            
-            Button(action: {
-                // TODO: Start new workout
-            }) {
-                Text("Start New Workout")
-                    .font(.subheadline)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(Color.blue)
-                    .foregroundColor(.white)
-                    .cornerRadius(8)
-            }
-            .padding(.top, 8)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
-        .background(Color(.secondarySystemGroupedBackground))
-        .cornerRadius(12)
-        .padding(.horizontal)
-    }
     
     private var initials: String {
         guard let name = viewModel.user?.fullName else { return "?" }
@@ -272,6 +187,644 @@ struct ClientDetailView: View {
             return formatter.string(from: components)
         }
         return String(name.prefix(2)).uppercased()
+    }
+}
+
+// MARK: - Tab Views
+
+private struct OverviewTabView: View {
+    @ObservedObject var viewModel: ClientDetailViewModel
+    
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                // Client Info
+                VStack(spacing: 12) {
+                    if let user = viewModel.user {
+                        DetailRow(icon: "envelope", label: "Email", value: user.email)
+                    }
+                    
+                    if !viewModel.notes.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Label("Notes", systemImage: "note.text")
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                            
+                            Text(viewModel.notes)
+                                .font(.body)
+                                .padding(.leading, 24)
+                                .padding(.top, 4)
+                        }
+                    }
+                }
+                .padding()
+                .background(Color(.secondarySystemGroupedBackground))
+                .cornerRadius(12)
+                
+                // Recent Workouts
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Recent Workouts")
+                        .font(.headline)
+                    
+                    if viewModel.workoutSessions.isEmpty {
+                        emptyStateView(
+                            icon: "dumbbell",
+                            message: "No workouts yet"
+                        )
+                    } else {
+                        ForEach(viewModel.workoutSessions.prefix(3)) { session in
+                            WorkoutSessionRowSimple(session: session)
+                        }
+                    }
+                }
+            }
+            .padding()
+        }
+    }
+}
+
+private struct MeasurementsTabView: View {
+    let client: Client
+    @State private var measurements: [ClientMeasurement] = []
+    @State private var showAddMeasurement = false
+    @State private var isLoading = false
+    @State private var errorMessage: String?
+    
+    var body: some View {
+        VStack {
+            if isLoading && measurements.isEmpty {
+                ProgressView("Loading measurements...")
+            } else if measurements.isEmpty {
+                emptyStateView(
+                    icon: "ruler",
+                    message: "No measurements recorded",
+                    actionTitle: "Add Measurement"
+                ) {
+                    showAddMeasurement = true
+                }
+            } else {
+                List {
+                    ForEach(measurements) { measurement in
+                        MeasurementRow(measurement: measurement)
+                    }
+                    .onDelete(perform: deleteMeasurement)
+                }
+                .listStyle(.insetGrouped)
+                .refreshable {
+                    await loadMeasurements()
+                }
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button(action: { showAddMeasurement = true }) {
+                    Image(systemName: "plus")
+                }
+            }
+        }
+        .sheet(isPresented: $showAddMeasurement) {
+            AddMeasurementView(client: client) { measurement in
+                measurements.insert(measurement, at: 0)
+            }
+        }
+        .alert("Error", isPresented: .constant(errorMessage != nil)) {
+            Button("OK", role: .cancel) { errorMessage = nil }
+        } message: {
+            Text(errorMessage ?? "")
+        }
+        .task {
+            await loadMeasurements()
+        }
+    }
+    
+    private func loadMeasurements() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            measurements = try await ClientMeasurement.findByClient(client.id)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+    
+    private func deleteMeasurement(at offsets: IndexSet) {
+        Task {
+            for index in offsets {
+                let measurement = measurements[index]
+                do {
+                    try await measurement.delete()
+                } catch {
+                    errorMessage = error.localizedDescription
+                }
+            }
+            measurements.remove(atOffsets: offsets)
+        }
+    }
+}
+
+private struct PhotosTabView: View {
+    let client: Client
+    @State private var photos: [ClientProgressPhoto] = []
+    @State private var showAddPhoto = false
+    @State private var isLoading = false
+    @State private var errorMessage: String?
+    
+    let columns = [
+        GridItem(.flexible()),
+        GridItem(.flexible())
+    ]
+    
+    var body: some View {
+        VStack {
+            if isLoading && photos.isEmpty {
+                ProgressView("Loading photos...")
+            } else if photos.isEmpty {
+                emptyStateView(
+                    icon: "photo",
+                    message: "No progress photos",
+                    actionTitle: "Add Photo"
+                ) {
+                    showAddPhoto = true
+                }
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: columns, spacing: 16) {
+                        ForEach(photos) { photo in
+                            PhotoCard(photo: photo)
+                                .contextMenu {
+                                    Button(role: .destructive) {
+                                        delete(photo)
+                                    } label: {
+                                        Label("Delete", systemImage: "trash")
+                                    }
+                                }
+                        }
+                    }
+                    .padding()
+                }
+                .refreshable {
+                    await loadPhotos()
+                }
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button(action: { showAddPhoto = true }) {
+                    Image(systemName: "plus")
+                }
+            }
+        }
+        .sheet(isPresented: $showAddPhoto) {
+            AddProgressPhotoView(client: client) { photo in
+                photos.insert(photo, at: 0)
+            }
+        }
+        .alert("Error", isPresented: .constant(errorMessage != nil)) {
+            Button("OK", role: .cancel) { errorMessage = nil }
+        } message: {
+            Text(errorMessage ?? "")
+        }
+        .task {
+            await loadPhotos()
+        }
+    }
+    
+    private func loadPhotos() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            photos = try await ClientProgressPhoto.findByClient(client.id)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+    
+    private func delete(_ photo: ClientProgressPhoto) {
+        Task {
+            do {
+                try await photo.delete()
+                photos.removeAll { $0.id == photo.id }
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+}
+
+private struct WorkoutsTabView: View {
+    let client: Client
+    @State private var workouts: [WorkoutSession] = []
+    @State private var isLoading = false
+    
+    var body: some View {
+        VStack {
+            if isLoading && workouts.isEmpty {
+                ProgressView("Loading workouts...")
+            } else if workouts.isEmpty {
+                emptyStateView(
+                    icon: "dumbbell.fill",
+                    message: "No workout sessions"
+                )
+            } else {
+                List {
+                    ForEach(workouts) { session in
+                        NavigationLink(destination: WorkoutSessionView(session: session)) {
+                            WorkoutSessionRowSimple(session: session)
+                        }
+                    }
+                }
+                .listStyle(.insetGrouped)
+            }
+        }
+        .task {
+            await loadWorkouts()
+        }
+    }
+    
+    private func loadWorkouts() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            workouts = try await WorkoutSession.findByClient(client.id)
+        } catch {
+            print("Error loading workouts: \(error)")
+        }
+    }
+}
+
+// MARK: - Helper Views
+
+private func emptyStateView(
+    icon: String,
+    message: String,
+    actionTitle: String? = nil,
+    action: (() -> Void)? = nil
+) -> some View {
+    VStack(spacing: 16) {
+        Image(systemName: icon)
+            .font(.system(size: 50))
+            .foregroundColor(.secondary)
+            .opacity(0.5)
+        
+        Text(message)
+            .font(.subheadline)
+            .foregroundColor(.secondary)
+        
+        if let actionTitle = actionTitle, let action = action {
+            Button(action: action) {
+                Text(actionTitle)
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 10)
+                    .background(Color.blue)
+                    .foregroundColor(.white)
+                    .cornerRadius(8)
+            }
+        }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+}
+
+private struct WorkoutSessionRowSimple: View {
+    let session: WorkoutSession
+    @State private var template: WorkoutTemplate?
+    
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(template?.name ?? "Workout Session")
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                
+                Text(formatDate(session.startTime))
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            
+            Spacer()
+            
+            Text(session.status.capitalized)
+                .font(.caption2)
+                .fontWeight(.semibold)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(statusColor.opacity(0.2))
+                .foregroundColor(statusColor)
+                .cornerRadius(6)
+        }
+        .padding(.vertical, 4)
+        .task {
+            template = try? await session.workoutTemplate?.fetch()
+        }
+    }
+    
+    private var statusColor: Color {
+        switch session.status.lowercased() {
+        case "completed": return .green
+        case "in_progress": return .orange
+        case "planned": return .blue
+        default: return .gray
+        }
+    }
+    
+    private func formatDate(_ timestamp: Double) -> String {
+        let date = Date(timeIntervalSince1970: timestamp)
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter.string(from: date)
+    }
+}
+
+private struct MeasurementRow: View {
+    let measurement: ClientMeasurement
+    
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(measurement.date.formatted(date: .abbreviated, time: .omitted))
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                
+                if let notes = measurement.notes, !notes.isEmpty {
+                    Text(notes)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+            
+            Spacer()
+            
+            VStack(alignment: .trailing, spacing: 4) {
+                if let weight = measurement.weightKg {
+                    Text("\(weight, specifier: "%.1f") kg")
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                }
+                
+                if let bodyFat = measurement.bodyFatPercentage {
+                    Text("\(bodyFat, specifier: "%.1f")% BF")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+    }
+}
+
+private struct PhotoCard: View {
+    let photo: ClientProgressPhoto
+    @State private var thumbnail: UIImage?
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ZStack {
+                if let thumbnail = thumbnail {
+                    Image(uiImage: thumbnail)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    Color.gray.opacity(0.2)
+                        .overlay(
+                            ProgressView()
+                        )
+                }
+            }
+            .aspectRatio(3/4, contentMode: .fit)
+            .cornerRadius(8)
+            .clipped()
+            
+            Text(photo.date.formatted(date: .abbreviated, time: .omitted))
+                .font(.caption)
+                .foregroundColor(.secondary)
+            
+            if let caption = photo.caption, !caption.isEmpty {
+                Text(caption)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .lineLimit(2)
+            }
+        }
+        .onAppear {
+            loadThumbnail()
+        }
+    }
+    
+    private func loadThumbnail() {
+        guard thumbnail == nil else { return }
+        let path = photo.imagePath
+        if let image = UIImage(contentsOfFile: path) {
+            thumbnail = image
+        }
+    }
+}
+
+private struct AddMeasurementView: View {
+    let client: Client
+    var onSave: (ClientMeasurement) -> Void
+    @Environment(\.dismiss) private var dismiss
+    
+    @State private var date = Date()
+    @State private var weight: String = ""
+    @State private var bodyFat: String = ""
+    @State private var notes: String = ""
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+    
+    var body: some View {
+        NavigationView {
+            Form {
+                Section(header: Text("Measurement")) {
+                    DatePicker("Date", selection: $date, displayedComponents: .date)
+                    
+                    HStack {
+                        Text("Weight")
+                        Spacer()
+                        TextField("0.0", text: $weight)
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 100)
+                        Text("kg")
+                            .foregroundColor(.secondary)
+                    }
+                    
+                    HStack {
+                        Text("Body Fat")
+                        Spacer()
+                        TextField("0.0", text: $bodyFat)
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 100)
+                        Text("%")
+                            .foregroundColor(.secondary)
+                    }
+                }
+                
+                Section(header: Text("Notes")) {
+                    TextEditor(text: $notes)
+                        .frame(minHeight: 100)
+                }
+            }
+            .navigationTitle("Add Measurement")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .disabled(isSaving)
+                }
+                
+                ToolbarItem(placement: .confirmationAction) {
+                    if isSaving {
+                        ProgressView()
+                    } else {
+                        Button("Save") {
+                            Task { await save() }
+                        }
+                        .disabled(!formIsValid)
+                    }
+                }
+            }
+            .alert("Error", isPresented: .constant(errorMessage != nil)) {
+                Button("OK", role: .cancel) { errorMessage = nil }
+            } message: {
+                Text(errorMessage ?? "")
+            }
+        }
+    }
+    
+    private var formIsValid: Bool {
+        !(weight.isEmpty && bodyFat.isEmpty)
+    }
+    
+    private func save() async {
+        guard formIsValid else { return }
+        isSaving = true
+        defer { isSaving = false }
+        
+        do {
+            let measurement = try await ClientMeasurement.create(
+                clientId: client.id,
+                date: date,
+                weightKg: Double(weight),
+                bodyFatPercentage: Double(bodyFat),
+                notes: notes.isEmpty ? nil : notes
+            )
+            onSave(measurement)
+            HapticFeedback.success.generate()
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+private struct AddProgressPhotoView: View {
+    let client: Client
+    var onSave: (ClientProgressPhoto) -> Void
+    @Environment(\.dismiss) private var dismiss
+    
+    @State private var date = Date()
+    @State private var caption = ""
+    @State private var selectedItem: PhotosPickerItem?
+    @State private var selectedImageData: Data?
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+    
+    var body: some View {
+        NavigationView {
+            Form {
+                Section(header: Text("Photo")) {
+                    PhotosPicker(selection: $selectedItem, matching: .images) {
+                        HStack {
+                            Image(systemName: "photo")
+                            Text(selectedImageData == nil ? "Choose Photo" : "Change Photo")
+                        }
+                    }
+                    
+                    if let data = selectedImageData, let image = UIImage(data: data) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .cornerRadius(12)
+                            .padding(.vertical, 8)
+                    }
+                    
+                    DatePicker("Date", selection: $date, displayedComponents: .date)
+                }
+                
+                Section(header: Text("Caption")) {
+                    TextEditor(text: $caption)
+                        .frame(minHeight: 80)
+                }
+            }
+            .navigationTitle("Add Progress Photo")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .disabled(isSaving)
+                }
+                
+                ToolbarItem(placement: .confirmationAction) {
+                    if isSaving {
+                        ProgressView()
+                    } else {
+                        Button("Save") {
+                            Task { await savePhoto() }
+                        }
+                        .disabled(selectedImageData == nil)
+                    }
+                }
+            }
+            .onChange(of: selectedItem) { newValue in
+                guard let item = newValue else {
+                    selectedImageData = nil
+                    return
+                }
+                Task {
+                    do {
+                        if let data = try await item.loadTransferable(type: Data.self) {
+                            selectedImageData = data
+                        }
+                    } catch {
+                        errorMessage = error.localizedDescription
+                    }
+                }
+            }
+            .alert("Error", isPresented: .constant(errorMessage != nil)) {
+                Button("OK", role: .cancel) { errorMessage = nil }
+            } message: {
+                Text(errorMessage ?? "")
+            }
+        }
+    }
+    
+    private func savePhoto() async {
+        guard let data = selectedImageData else { return }
+        isSaving = true
+        defer { isSaving = false }
+        
+        do {
+            let path = try saveImageToDisk(data: data)
+            let photo = try await ClientProgressPhoto.create(
+                clientId: client.id,
+                date: date,
+                imagePath: path,
+                caption: caption.isEmpty ? nil : caption
+            )
+            onSave(photo)
+            HapticFeedback.success.generate()
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+    
+    private func saveImageToDisk(data: Data) throws -> String {
+        let fileName = UUID().uuidString + ".jpg"
+        let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        let url = directory.appendingPathComponent(fileName)
+        try data.write(to: url, options: .atomic)
+        return url.path
     }
 }
 
@@ -334,41 +887,6 @@ private struct DetailRow: View {
     }
 }
 
-private struct WorkoutSessionRow: View {
-    let session: WorkoutSession
-    
-    var body: some View {
-        NavigationLink(destination: WorkoutSessionView(session: session)) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(session.workoutTemplate?.name ?? "Workout")
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                    
-                    HStack(spacing: 12) {
-                        Label(session.startTime.formatted(date: .abbreviated, time: .omitted), systemImage: "calendar")
-                            .font(.caption2)
-                            .foregroundColor(.secondary)
-                        
-                        Label(session.durationString, systemImage: "clock")
-                            .font(.caption2)
-                            .foregroundColor(.secondary)
-                    }
-                }
-                
-                Spacer()
-                
-                Image(systemName: "chevron.right")
-                    .foregroundColor(.secondary)
-                    .font(.caption)
-            }
-            .padding()
-            .background(Color(.secondarySystemGroupedBackground))
-            .cornerRadius(12)
-        }
-        .buttonStyle(PlainButtonStyle())
-    }
-}
 
 // MARK: - Preview
 

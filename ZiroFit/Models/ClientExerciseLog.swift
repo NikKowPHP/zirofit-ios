@@ -4,16 +4,22 @@ import WatermelonDB
 final class ClientExerciseLog: Model {
     static var table: String { "client_exercise_logs" }
     
+    @field var clientId: String?
     @field var workoutSessionId: String
     @field var exerciseId: String
     @field var workoutTemplateExerciseId: String?
     @field var orderIndex: Int
     @field var setsCompleted: Int
+    @field var isCompleted: Bool
+    @field var supersetKey: String?
+    @field var orderInSuperset: Int?
     @field var notes: String?
     @field var createdAt: Double
     @field var updatedAt: Double
+    @field var deletedAt: Double?
     
     // Relationships
+    @lazy var client = belongsTo(Client.self, "client_id")
     @lazy var workoutSession = belongsTo(WorkoutSession.self, "workout_session_id")
     @lazy var exercise = belongsTo(Exercise.self, "exercise_id")
     @lazy var templateExercise = belongsTo(WorkoutTemplateExercise.self, "workout_template_exercise_id")
@@ -22,23 +28,29 @@ final class ClientExerciseLog: Model {
     // MARK: - Initialization
     
     init(
+        clientId: String?,
         workoutSessionId: String,
         exerciseId: String,
         workoutTemplateExerciseId: String? = nil,
-        orderIndex: Int = 0,
+        order: Int = 0,
         setsCompleted: Int = 0,
+        isCompleted: Bool = false,
         notes: String? = nil,
         createdAt: Double = Date().timeIntervalSince1970,
-        updatedAt: Double = Date().timeIntervalSince1970
+        updatedAt: Double = Date().timeIntervalSince1970,
+        deletedAt: Double? = nil
     ) {
+        self.clientId = clientId
         self.workoutSessionId = workoutSessionId
         self.exerciseId = exerciseId
         self.workoutTemplateExerciseId = workoutTemplateExerciseId
-        self.orderIndex = orderIndex
+        self.orderIndex = order
         self.setsCompleted = setsCompleted
+        self.isCompleted = isCompleted
         self.notes = notes
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.deletedAt = deletedAt
     }
     
     // MARK: - WatermelonDB
@@ -46,26 +58,36 @@ final class ClientExerciseLog: Model {
     required init(unsafeData: [String: Any]) throws {
         try super.init(unsafeData: unsafeData)
         
+        clientId = unsafeData["client_id"] as? String
         workoutSessionId = unsafeData["workout_session_id"] as? String ?? ""
         exerciseId = unsafeData["exercise_id"] as? String ?? ""
         workoutTemplateExerciseId = unsafeData["workout_template_exercise_id"] as? String
         orderIndex = unsafeData["order_index"] as? Int ?? 0
         setsCompleted = unsafeData["sets_completed"] as? Int ?? 0
+        isCompleted = unsafeData["is_completed"] as? Bool ?? false
+        supersetKey = unsafeData["superset_key"] as? String
+        orderInSuperset = unsafeData["order_in_superset"] as? Int
         notes = unsafeData["notes"] as? String
         createdAt = unsafeData["created_at"] as? Double ?? Date().timeIntervalSince1970
         updatedAt = unsafeData["updated_at"] as? Double ?? Date().timeIntervalSince1970
+        deletedAt = unsafeData["deleted_at"] as? Double
     }
     
     override func encode() -> [String: Any] {
         var dict = super.encode()
+        dict["client_id"] = clientId
         dict["workout_session_id"] = workoutSessionId
         dict["exercise_id"] = exerciseId
         dict["workout_template_exercise_id"] = workoutTemplateExerciseId
         dict["order_index"] = orderIndex
         dict["sets_completed"] = setsCompleted
+        dict["is_completed"] = isCompleted
+        dict["superset_key"] = supersetKey
+        dict["order_in_superset"] = orderInSuperset
         dict["notes"] = notes
         dict["created_at"] = createdAt
         dict["updated_at"] = updatedAt
+        dict["deleted_at"] = deletedAt
         return dict
     }
     
@@ -73,17 +95,19 @@ final class ClientExerciseLog: Model {
     
     @discardableResult
     static func create(
+        clientId: String?,
         workoutSessionId: String,
         exerciseId: String,
         workoutTemplateExerciseId: String? = nil,
-        orderIndex: Int = 0,
+        order: Int = 0,
         notes: String? = nil
     ) async throws -> ClientExerciseLog {
         let log = ClientExerciseLog(
+            clientId: clientId,
             workoutSessionId: workoutSessionId,
             exerciseId: exerciseId,
             workoutTemplateExerciseId: workoutTemplateExerciseId,
-            orderIndex: orderIndex,
+            order: order,
             notes: notes
         )
         
@@ -92,11 +116,13 @@ final class ClientExerciseLog: Model {
     }
     
     func update(
-        orderIndex: Int? = nil,
-        notes: String? = nil
+        order: Int? = nil,
+        notes: String? = nil,
+        isCompleted: Bool? = nil
     ) async throws -> ClientExerciseLog {
-        if let orderIndex = orderIndex { self.orderIndex = orderIndex }
+        if let order = order { self.orderIndex = order }
         if let notes = notes { self.notes = notes }
+        if let isCompleted = isCompleted { self.isCompleted = isCompleted }
         
         self.updatedAt = Date().timeIntervalSince1970
         try await save()
@@ -106,19 +132,21 @@ final class ClientExerciseLog: Model {
     // MARK: - Exercise Set Management
     
     func addSet(
-        setNumber: Int,
-        weightKg: Double? = nil,
-        reps: Int? = nil,
+        weight: Double,
+        reps: Int,
         rpe: Double? = nil,
-        notes: String? = nil
+        notes: String? = nil,
+        type: ExerciseSet.SetType = .working
     ) async throws -> ExerciseSet {
+        let order = (try? await getExerciseSets().map(\.order).max()) ?? 0
         let exerciseSet = ExerciseSet(
             exerciseLogId: id,
-            setNumber: setNumber,
-            weightKg: weightKg,
+            order: order + 1,
+            weight: weight,
             reps: reps,
             rpe: rpe,
             notes: notes,
+            type: type,
             completedAt: Date().timeIntervalSince1970
         )
         
@@ -191,5 +219,10 @@ final class ClientExerciseLog: Model {
             let reps = Double(set.reps ?? 0)
             return total + (weight * reps)
         }
+    }
+    
+    var order: Int {
+        get { orderIndex }
+        set { orderIndex = newValue }
     }
 }

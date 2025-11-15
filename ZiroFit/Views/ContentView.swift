@@ -3,6 +3,7 @@ import WatermelonDB
 
 struct ContentView: View {
     @EnvironmentObject var appState: AppState
+    @StateObject private var authService = AuthService.shared
     
     var body: some View {
         Group {
@@ -14,115 +15,195 @@ struct ContentView: View {
                 LoginView()
             }
         }
+        .environmentObject(authService)
         .onAppear {
-            // Check authentication status
             checkAuthStatus()
+        }
+        .onChange(of: authService.isAuthenticated) { newValue in
+            withAnimation {
+                appState.isAuthenticated = newValue
+            }
         }
     }
     
     private func checkAuthStatus() {
-        // TODO: Implement actual auth check
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+        Task {
+            let restored = await authService.restoreSession()
             withAnimation {
                 appState.isLoading = false
-                appState.isAuthenticated = false // Change to true if implementing auto-login
+                appState.isAuthenticated = restored
             }
         }
     }
 }
 
 struct MainTabView: View {
+    @EnvironmentObject var authService: AuthService
+    
     var body: some View {
-        TabView {
-            Text("Dashboard")
-                .tabItem {
-                    Label("Dashboard", systemImage: "house.fill")
-                }
+        ZStack(alignment: .bottomTrailing) {
+            TabView {
+                DashboardView()
+                    .tabItem {
+                        Label("Dashboard", systemImage: "house.fill")
+                    }
+                
+                ClientsView()
+                    .tabItem {
+                        Label("Clients", systemImage: "person.2.fill")
+                    }
+                
+                WorkoutsView()
+                    .tabItem {
+                        Label("Workouts", systemImage: "dumbbell.fill")
+                    }
+                
+                ProfileView()
+                    .tabItem {
+                        Label("Profile", systemImage: "person.circle.fill")
+                    }
+            }
+            .environmentObject(authService)
             
-            Text("Clients")
-                .tabItem {
-                    Label("Clients", systemImage: "person.2.fill")
-                }
-            
-            Text("Workouts")
-                .tabItem {
-                    Label("Workouts", systemImage: "dumbbell.fill")
-                }
-            
-            Text("Profile")
-                .tabItem {
-                    Label("Profile", systemImage: "person.circle.fill")
-                }
+            SyncIndicatorView()
+                .padding(.trailing, 16)
+                .padding(.bottom, 34)
         }
     }
 }
 
 struct LoginView: View {
-    @State private var email = ""
-    @State private var password = ""
-    @State private var isSignUp = false
-    @State private var errorMessage: String?
-    @EnvironmentObject var appState: AppState
+    @StateObject private var viewModel = LoginViewModel()
+    @EnvironmentObject var authService: AuthService
+    @FocusState private var focusedField: Field?
+    
+    enum Field {
+        case email, firstName, lastName, password
+    }
     
     var body: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "dumbbell.fill")
-                .font(.system(size: 60))
-                .foregroundColor(.blue)
-            
-            Text("ZiroFit")
-                .font(.largeTitle)
-                .fontWeight(.bold)
-            
-            VStack(spacing: 15) {
-                TextField("Email", text: $email)
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
-                    .textContentType(.emailAddress)
-                    .keyboardType(.emailAddress)
-                    .autocapitalization(.none)
-                    .disableAutocorrection(true)
-                
-                SecureField("Password", text: $password)
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
-                    .textContentType(.password)
-                
-                if let error = errorMessage {
-                    Text(error)
-                        .foregroundColor(.red)
-                        .font(.caption)
+        ScrollView {
+            VStack(spacing: 24) {
+                VStack(spacing: 12) {
+                    Image(systemName: "dumbbell.fill")
+                        .font(.system(size: 60))
+                        .foregroundColor(.blue)
+                    Text("ZiroFit")
+                        .font(.largeTitle)
+                        .fontWeight(.bold)
                 }
                 
-                Button(action: isSignUp ? signUp : signIn) {
-                    Text(isSignUp ? "Sign Up" : "Sign In")
+                VStack(spacing: 16) {
+                    TextField("Email", text: $viewModel.email)
+                        .textFieldStyle(RoundedBorderTextFieldStyle())
+                        .textContentType(.emailAddress)
+                        .keyboardType(.emailAddress)
+                        .autocapitalization(.none)
+                        .disableAutocorrection(true)
+                        .disabled(viewModel.isLoading)
+                        .focused($focusedField, equals: .email)
+                        .submitLabel(.next)
+                        .onSubmit {
+                            focusNext(from: .email)
+                        }
+                    
+                    if viewModel.mode == .signUp {
+                        TextField("First Name", text: $viewModel.firstName)
+                            .textFieldStyle(RoundedBorderTextFieldStyle())
+                            .textContentType(.givenName)
+                            .disabled(viewModel.isLoading)
+                            .focused($focusedField, equals: .firstName)
+                            .submitLabel(.next)
+                            .onSubmit { focusNext(from: .firstName) }
+                        
+                        TextField("Last Name", text: $viewModel.lastName)
+                            .textFieldStyle(RoundedBorderTextFieldStyle())
+                            .textContentType(.familyName)
+                            .disabled(viewModel.isLoading)
+                            .focused($focusedField, equals: .lastName)
+                            .submitLabel(.next)
+                            .onSubmit { focusNext(from: .lastName) }
+                    }
+                    
+                    SecureField("Password", text: $viewModel.password)
+                        .textFieldStyle(RoundedBorderTextFieldStyle())
+                        .textContentType(viewModel.mode == .signUp ? .newPassword : .password)
+                        .disabled(viewModel.isLoading)
+                        .focused($focusedField, equals: .password)
+                        .submitLabel(.go)
+                        .onSubmit { Task { await submit() } }
+                    
+                    if let error = viewModel.errorMessage {
+                        Text(error)
+                            .foregroundColor(.red)
+                            .font(.caption)
+                            .multilineTextAlignment(.center)
+                            .transition(.opacity)
+                    }
+                    
+                    Button(action: { Task { await submit() } }) {
+                        HStack {
+                            if viewModel.isLoading {
+                                ProgressView()
+                                    .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                            } else {
+                                Image(systemName: viewModel.mode == .signIn ? "arrow.right.circle.fill" : "person.badge.plus.fill")
+                                Text(viewModel.mode == .signIn ? "Sign In" : "Create Account")
+                                    .fontWeight(.semibold)
+                            }
+                        }
                         .frame(maxWidth: .infinity)
                         .padding()
-                        .background(Color.blue)
+                        .background(viewModel.isFormValid ? Color.blue : Color.gray)
                         .foregroundColor(.white)
-                        .cornerRadius(10)
+                        .cornerRadius(12)
+                    }
+                    .disabled(!viewModel.isFormValid || viewModel.isLoading)
+                    
+                    Button(action: {
+                        HapticFeedback.light.generate()
+                        viewModel.toggleMode()
+                        switch viewModel.mode {
+                        case .signIn: focusedField = .email
+                        case .signUp: focusedField = .firstName
+                        }
+                    }) {
+                        Text(viewModel.mode == .signIn ? "Need an account? Sign Up" : "Already registered? Sign In")
+                            .font(.footnote)
+                            .foregroundColor(.blue)
+                    }
+                    .disabled(viewModel.isLoading)
                 }
-                
-                Button(action: { isSignUp.toggle() }) {
-                    Text(isSignUp ? "Already have an account? Sign In" : "Don't have an account? Sign Up")
-                        .foregroundColor(.blue)
-                        .font(.caption)
-                }
+                .padding()
+                .background(.thinMaterial)
+                .cornerRadius(16)
+                .shadow(color: Color.black.opacity(0.1), radius: 10, x: 0, y: 4)
             }
             .padding()
         }
-        .padding()
-    }
-    
-    private func signIn() {
-        // TODO: Implement actual sign in with Supabase
-        withAnimation {
-            appState.isAuthenticated = true
+        .alert("Authentication Error", isPresented: .constant(viewModel.errorMessage != nil)) {
+            Button("OK", role: .cancel) { viewModel.errorMessage = nil }
+        } message: {
+            Text(viewModel.errorMessage ?? "")
         }
     }
     
-    private func signUp() {
-        // TODO: Implement actual sign up with Supabase
-        withAnimation {
-            appState.isAuthenticated = true
+    private func submit() async {
+        guard !viewModel.isLoading else { return }
+        HapticFeedback.light.generate()
+        await viewModel.submit(authService: authService)
+    }
+    
+    private func focusNext(from field: Field) {
+        switch field {
+        case .email:
+            focusedField = viewModel.mode == .signIn ? .password : .firstName
+        case .firstName:
+            focusedField = .lastName
+        case .lastName:
+            focusedField = .password
+        case .password:
+            focusedField = nil
         }
     }
 }

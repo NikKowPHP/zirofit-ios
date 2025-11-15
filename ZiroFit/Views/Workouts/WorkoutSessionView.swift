@@ -298,7 +298,7 @@ struct ExerciseLogRow: View {
                                 .foregroundColor(.secondary)
                                 .frame(width: 50, alignment: .leading)
                             
-                            Text("\(set.weight) kg × \(set.reps)" + (set.rpe > 0 ? " @\(set.rpe) RPE" : ""))
+                            Text("\(set.weight, specifier: "%.1f") kg × \(set.reps ?? 0)" + (set.rpe ?? 0 > 0 ? " @\(set.rpe ?? 0) RPE" : ""))
                                 .font(.subheadline)
                             
                             if !set.notes.isEmpty {

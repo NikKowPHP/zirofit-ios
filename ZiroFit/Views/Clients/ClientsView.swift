@@ -11,7 +11,7 @@ struct ClientsView: View {
         NavigationView {
             Group {
                 if viewModel.isLoading && viewModel.clients.isEmpty {
-                    ProgressView("Loading clients...")
+                    loadingSkeletonView
                 } else if viewModel.clients.isEmpty {
                     emptyStateView
                 } else {
@@ -21,7 +21,10 @@ struct ClientsView: View {
             .navigationTitle("Clients")
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: { showingAddClient = true }) {
+                    Button(action: {
+                        HapticFeedback.light.generate()
+                        showingAddClient = true
+                    }) {
                         Image(systemName: "plus")
                     }
                 }
@@ -48,6 +51,15 @@ struct ClientsView: View {
     
     // MARK: - Subviews
     
+    private var loadingSkeletonView: some View {
+        List {
+            ForEach(0..<5, id: \.self) { _ in
+                SkeletonListRow()
+            }
+        }
+        .listStyle(.insetGrouped)
+    }
+    
     private var emptyStateView: some View {
         VStack(spacing: 16) {
             Image(systemName: "person.2")
@@ -64,7 +76,10 @@ struct ClientsView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 40)
             
-            Button(action: { showingAddClient = true }) {
+            Button(action: {
+                HapticFeedback.medium.generate()
+                showingAddClient = true
+            }) {
                 Label("Add Client", systemImage: "plus.circle.fill")
                     .font(.headline)
                     .padding()
@@ -128,11 +143,11 @@ private struct ClientRow: View {
             }
             
             VStack(alignment: .leading, spacing: 4) {
-                Text(user?.fullName ?? "Loading...")
+                Text(displayName)
                     .font(.headline)
                 
-                if let email = user?.email {
-                    Text(email)
+                if let detail = detailText {
+                    Text(detail)
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                 }
@@ -152,13 +167,31 @@ private struct ClientRow: View {
     }
     
     private var initials: String {
-        guard let name = user?.fullName else { return "?" }
+        let name = displayName
+        guard !name.isEmpty else { return "?" }
         let formatter = PersonNameComponentsFormatter()
         if let components = formatter.personNameComponents(from: name) {
             formatter.style = .abbreviated
             return formatter.string(from: components)
         }
         return String(name.prefix(2)).uppercased()
+    }
+    
+    private var displayName: String {
+        if !client.displayName.isEmpty {
+            return client.displayName
+        }
+        return user?.fullName ?? "Client"
+    }
+    
+    private var detailText: String? {
+        if let email = client.email, !email.isEmpty {
+            return email
+        }
+        if let email = user?.email {
+            return email
+        }
+        return client.phone
     }
 }
 

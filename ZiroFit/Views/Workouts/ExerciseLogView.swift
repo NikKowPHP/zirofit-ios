@@ -248,11 +248,11 @@ private struct SetRow: View {
                     .foregroundColor(.secondary)
                     .padding(.horizontal, 4)
                 
-                Text("\(set.reps)")
+                Text("\(set.reps ?? 0)")
                     .font(.body.monospacedDigit())
                     .frame(width: 30, alignment: .leading)
                 
-                Text(set.reps == 1 ? "rep" : "reps")
+                Text((set.reps ?? 0) == 1 ? "rep" : "reps")
                     .font(.caption)
                     .foregroundColor(.secondary)
                 

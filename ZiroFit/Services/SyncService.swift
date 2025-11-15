@@ -125,7 +125,9 @@ private struct PendingOperation: Codable {
         try container.encode(id, forKey: .id)
         try container.encode(type, forKey: .type)
         try container.encode(entity, forKey: .entity)
-        try container.encode(JSONSerialization.data(withJSONObject: data), forKey: .data)
+        let payload = try JSONSerialization.data(withJSONObject: data)
+        let payloadString = String(data: payload, encoding: .utf8)
+        try container.encode(payloadString, forKey: .data)
         try container.encode(createdAt, forKey: .createdAt)
     }
     
@@ -134,8 +136,13 @@ private struct PendingOperation: Codable {
         id = try container.decode(String.self, forKey: .id)
         type = try container.decode(String.self, forKey: .type)
         entity = try container.decode(String.self, forKey: .entity)
-        let dataData = try container.decode(Data.self, forKey: .data)
-        data = try JSONSerialization.jsonObject(with: dataData) as? [String: Any] ?? [:]
+        let dataString = try container.decode(String.self, forKey: .data)
+        if let payload = dataString.data(using: .utf8),
+           let dict = try JSONSerialization.jsonObject(with: payload) as? [String: Any] {
+            data = dict
+        } else {
+            data = [:]
+        }
         createdAt = try container.decode(Date.self, forKey: .createdAt)
     }
 }
@@ -154,12 +161,14 @@ final class SyncService: ObservableObject {
     
     @Published private(set) var isSyncing = false
     @Published private(set) var lastSyncDate: Date?
+    @Published private(set) var pendingOperationCount: Int = 0
     @Published private(set) var syncError: Error?
     @Published private(set) var isOnline = true
     
     private init() {
         setupNetworkMonitoring()
         setupAutoSync()
+        Task { await refreshPendingOperationCount() }
     }
     
     // MARK: - Public Methods
@@ -412,6 +421,7 @@ final class SyncService: ObservableObject {
         try await database.write { db in
             try db.execute(sql: "DELETE FROM pending_operations")
         }
+        await refreshPendingOperationCount()
     }
     
     // MARK: - Private Methods
@@ -453,5 +463,18 @@ final class SyncService: ObservableObject {
                 Task { await self?.sync(force: true) }
             }
             .store(in: &cancellables)
+    }
+    
+    func refreshPendingOperationCount() async {
+        do {
+            let pending = try await database.collections.get(table: "pending_operations")
+                .query()
+                .fetchAll()
+            await MainActor.run {
+                self.pendingOperationCount = pending.count
+            }
+        } catch {
+            print("Failed to count pending operations: \(error)")
+        }
     }
 }

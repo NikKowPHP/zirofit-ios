@@ -7,6 +7,7 @@ import SwiftUI
 final class ProgramsViewModel: ObservableObject {
     @Published private(set) var publicTemplates: [WorkoutTemplate] = []
     @Published private(set) var myTemplates: [WorkoutTemplate] = []
+    @Published private(set) var programs: [WorkoutProgram] = []
     @Published private(set) var isLoading = false
     @Published var error: Error?
     @Published var selectedTemplate: WorkoutTemplate?
@@ -48,6 +49,7 @@ final class ProgramsViewModel: ObservableObject {
             // Load user's templates
             if let userId = authService?.currentUser?.id {
                 myTemplates = try await WorkoutTemplate.findByCreator(userId)
+                programs = try await WorkoutProgram.findByTrainer(userId)
             }
             
             isLoading = false
@@ -125,6 +127,9 @@ final class ProgramsViewModel: ObservableObject {
         } catch {
             return 0
         }
+    }
+    func templates(for program: WorkoutProgram) -> [WorkoutTemplate] {
+        (myTemplates + publicTemplates).filter { $0.programId == program.id }
     }
 }
 

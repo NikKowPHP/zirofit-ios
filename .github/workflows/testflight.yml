@@ -1,0 +1,55 @@
+name: Deploy to TestFlight
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_15.0.app/Contents/Developer
+
+jobs:
+  deploy:
+    name: Build and Deploy to TestFlight
+    runs-on: macos-13
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: '3.2'
+        bundler-cache: true
+        
+    - name: Install dependencies
+      run: |
+        gem install bundler
+        bundle install
+        
+    - name: Set up App Store Connect API Key
+      env:
+        APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+      run: |
+        mkdir -p ~/private_keys
+        echo "$APP_STORE_CONNECT_API_KEY" > ~/private_keys/AuthKey.p8
+        
+    - name: Run tests
+      run: bundle exec fastlane test
+      
+    - name: Build and upload to TestFlight
+      env:
+        MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+        FASTLANE_USER: ${{ secrets.FASTLANE_USER }}
+        FASTLANE_PASSWORD: ${{ secrets.FASTLANE_PASSWORD }}
+      run: bundle exec fastlane beta
+      
+    - name: Notify on success
+      if: success()
+      run: echo "✅ Successfully deployed to TestFlight"
+      
+    - name: Notify on failure
+      if: failure()
+      run: echo "❌ TestFlight deployment failed"
+

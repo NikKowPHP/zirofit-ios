@@ -56,21 +56,39 @@ struct ProgramsListView: View {
     
     private var programsListView: some View {
         List {
-            if !viewModel.myTemplates.isEmpty {
-                Section("My Programs") {
-                    ForEach(filteredTemplates(viewModel.myTemplates)) { template in
-                        NavigationLink(destination: ProgramDetailView(template: template, viewModel: viewModel)) {
-                            ProgramRow(template: template)
+            if viewModel.isLoading {
+                Section {
+                    ForEach(0..<4, id: \.self) { _ in
+                        SkeletonCardView(height: 90)
+                    }
+                }
+            } else {
+                if !viewModel.programs.isEmpty {
+                    Section("Programs") {
+                        ForEach(viewModel.programs) { program in
+                            NavigationLink(destination: WorkoutProgramDetailView(program: program, viewModel: viewModel)) {
+                                ProgramCard(program: program, templateCount: viewModel.templates(for: program).count)
+                            }
                         }
                     }
                 }
-            }
-            
-            if !viewModel.publicTemplates.isEmpty {
-                Section("Public Programs") {
-                    ForEach(filteredTemplates(viewModel.publicTemplates)) { template in
-                        NavigationLink(destination: ProgramDetailView(template: template, viewModel: viewModel)) {
-                            ProgramRow(template: template)
+                
+                if !viewModel.myTemplates.isEmpty {
+                    Section("My Programs") {
+                        ForEach(filteredTemplates(viewModel.myTemplates)) { template in
+                            NavigationLink(destination: ProgramDetailView(template: template, viewModel: viewModel)) {
+                                ProgramRow(template: template)
+                            }
+                        }
+                    }
+                }
+                
+                if !viewModel.publicTemplates.isEmpty {
+                    Section("Public Programs") {
+                        ForEach(filteredTemplates(viewModel.publicTemplates)) { template in
+                            NavigationLink(destination: ProgramDetailView(template: template, viewModel: viewModel)) {
+                                ProgramRow(template: template)
+                            }
                         }
                     }
                 }
@@ -134,6 +152,41 @@ struct ProgramRow: View {
             let exercises = try? await template.getTemplateExercises()
             exerciseCount = exercises?.count ?? 0
         }
+    }
+}
+
+struct ProgramCard: View {
+    let program: WorkoutProgram
+    let templateCount: Int
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(program.name)
+                    .font(.headline)
+                Spacer()
+                if let category = program.category, !category.isEmpty {
+                    Text(category.uppercased())
+                        .font(.caption)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.blue.opacity(0.15))
+                        .cornerRadius(8)
+                }
+            }
+            
+            if let description = program.description, !description.isEmpty {
+                Text(description)
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .lineLimit(2)
+            }
+            
+            Label("\(templateCount) templates", systemImage: "doc.on.doc.fill")
+                .font(.caption)
+                .foregroundColor(.secondary)
+        }
+        .padding(.vertical, 8)
     }
 }
 

@@ -1,33 +1,28 @@
 import SwiftUI
 
 struct SyncIndicatorView: View {
-    @StateObject private var syncService = SyncService.shared
+    @ObservedObject private var syncService = SyncService.shared
     
     var body: some View {
-        HStack(spacing: 8) {
-            // Sync icon with animation when syncing
-            if syncService.isSyncing {
-                ProgressView()
-                    .progressViewStyle(CircularProgressViewStyle(traitCollection: .current))
-                    .scaleEffect(0.8)
-            } else {
-                Image(systemName: syncService.syncError == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                    .foregroundColor(syncService.syncError == nil ? .green : .orange)
+        HStack(spacing: 10) {
+            statusIcon
+            
+            VStack(alignment: .leading, spacing: 2) {
+                Text(statusText)
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .foregroundColor(.primary)
+                
+                if let detail = detailText {
+                    Text(detail)
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
             }
             
-            // Last sync time or error message
-            if let lastSyncDate = syncService.lastSyncDate, syncService.syncError == nil {
-                Text(lastSyncTimeString(from: lastSyncDate))
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
-            } else if let error = syncService.syncError {
-                Text(error.localizedDescription)
-                    .font(.caption2)
-                    .foregroundColor(.orange)
-                    .lineLimit(1)
-            }
+            Spacer(minLength: 4)
             
-            // Manual sync button
             Button(action: {
                 Task { await syncService.sync(force: true) }
             }) {
@@ -35,16 +30,70 @@ struct SyncIndicatorView: View {
                     .font(.caption)
             }
             .disabled(syncService.isSyncing)
+            .padding(.leading, 4)
         }
-        .padding(8)
-        .background(Color(.systemBackground).opacity(0.9))
-        .cornerRadius(8)
-        .shadow(radius: 2)
-        .padding()
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.thinMaterial)
+        .cornerRadius(16)
+        .shadow(color: Color.black.opacity(0.1), radius: 6, x: 0, y: 2)
         .onAppear {
-            // Initial sync when the view appears
             Task { await syncService.sync() }
         }
+    }
+    
+    private var statusIcon: some View {
+        Group {
+            if syncService.isSyncing {
+                ProgressView()
+                    .progressViewStyle(CircularProgressViewStyle(tint: .blue))
+            } else if let _ = syncService.syncError {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundColor(.orange)
+            } else if !syncService.isOnline {
+                Image(systemName: "wifi.slash")
+                    .foregroundColor(.gray)
+            } else {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundColor(.green)
+            }
+        }
+    }
+    
+    private var statusText: String {
+        if syncService.isSyncing {
+            return "Syncing..."
+        } else if !syncService.isOnline {
+            return "Offline"
+        } else if syncService.pendingOperationCount > 0 {
+            return "Pending sync"
+        } else {
+            return "Up to date"
+        }
+    }
+    
+    private var detailText: String? {
+        if syncService.isSyncing {
+            return "Please keep the app open"
+        }
+        
+        if let error = syncService.syncError {
+            return error.localizedDescription
+        }
+        
+        if !syncService.isOnline {
+            return "Changes will sync automatically when online"
+        }
+        
+        if syncService.pendingOperationCount > 0 {
+            return "\(syncService.pendingOperationCount) change(s) queued"
+        }
+        
+        if let lastSyncDate = syncService.lastSyncDate {
+            return lastSyncTimeString(from: lastSyncDate)
+        }
+        
+        return "Waiting for first sync"
     }
     
     private func lastSyncTimeString(from date: Date) -> String {

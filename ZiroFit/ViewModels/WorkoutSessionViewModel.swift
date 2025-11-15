@@ -83,7 +83,7 @@ final class WorkoutSessionViewModel: ObservableObject {
             let order = (exerciseLogs.map(\.order).max() ?? 0) + 1
             let log = try await ClientExerciseLog.create(
                 clientId: session.clientId,
-                sessionId: session.id,
+                workoutSessionId: session.id,
                 exerciseId: exercise.id,
                 order: order
             )
@@ -123,14 +123,14 @@ final class WorkoutSessionViewModel: ObservableObject {
         let formatter = DateComponentsFormatter()
         formatter.allowedUnits = [.hour, .minute, .second]
         formatter.unitsStyle = .abbreviated
-        return formatter.string(from: session.duration) ?? "0s"
+        return formatter.string(from: session.duration ?? 0) ?? "0s"
     }
     
     var formattedDate: String {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
-        return formatter.string(from: session.startTime)
+        return formatter.string(from: session.startDate)
     }
     
     var statusDisplayName: String {

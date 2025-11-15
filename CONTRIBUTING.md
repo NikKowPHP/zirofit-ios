@@ -1,121 +1,170 @@
-# Contributing to ZiroFit
+# Contributing to ZiroFit iOS
 
-Thank you for your interest in contributing to ZiroFit! We appreciate your time and effort in helping us improve the project.
+Thank you for your interest in contributing to ZiroFit! This document provides guidelines for contributing to the project.
 
-## 📋 Table of Contents
+## Getting Started
 
-- [Code of Conduct](#code-of-conduct)
-- [Getting Started](#-getting-started)
-- [Development Workflow](#-development-workflow)
-- [Code Style](#-code-style)
-- [Pull Request Process](#-pull-request-process)
-- [Reporting Bugs](#-reporting-bugs)
-- [Feature Requests](#-feature-requests)
-- [Code Review Process](#-code-review-process)
-
-## Code of Conduct
-
-By participating in this project, you agree to abide by our [Code of Conduct](CODE_OF_CONDUCT.md). Please read it before making any contributions.
-
-## 🚀 Getting Started
-
-1. **Fork** the repository on GitHub
-2. **Clone** your fork locally
+1. **Fork the repository**
    ```bash
-   git clone https://github.com/your-username/ziro-fit-ios.git
+   git clone https://github.com/yourusername/ziro-fit-ios.git
    cd ziro-fit-ios
    ```
-3. **Set up** the development environment
+
+2. **Set up your development environment**
    ```bash
+   # Install dependencies
+   bundle install
+   
+   # Run setup script
    ./scripts/setup.sh
    ```
-4. **Create a branch** for your changes
+
+3. **Create a feature branch**
    ```bash
    git checkout -b feature/your-feature-name
    ```
 
-## 🔄 Development Workflow
+## Development Workflow
 
-1. **Sync** with the main repository
-   ```bash
-   git remote add upstream https://github.com/original-owner/ziro-fit-ios.git
-   git fetch upstream
-   git merge upstream/develop
-   ```
+### Code Style
 
-2. **Make your changes** following the code style guide
+- We use SwiftLint to enforce code style
+- Run `swiftlint` before committing
+- Follow Swift naming conventions
+- Use meaningful variable and function names
 
-3. **Run tests** to ensure nothing is broken
-   ```bash
-   fastlane test
-   ```
+### Testing
 
-4. **Commit your changes** with a clear message
-   ```bash
-   git commit -m "feat: add new feature"
-   ```
+- Write unit tests for all new features
+- Ensure all tests pass before submitting a PR
+- Run tests with: `bundle exec fastlane test`
+- Aim for >80% code coverage
 
-5. **Push** to your fork
-   ```bash
-   git push origin feature/your-feature-name
-   ```
+### Commit Messages
 
-6. **Open a Pull Request** against the `develop` branch
+Follow conventional commit format:
 
-## 🎨 Code Style
+```
+type(scope): subject
 
-- Follow the [Swift API Design Guidelines](https://swift.org/documentation/api-design-guidelines/)
-- Use 4 spaces for indentation
-- Maximum line length: 120 characters
-- Use `camelCase` for variables and functions
-- Use `PascalCase` for types and protocols
-- Document all public interfaces
-- Write unit tests for new features
+body
 
-### Linting and Formatting
+footer
+```
 
-We use SwiftLint and SwiftFormat to maintain code quality. These run automatically as pre-commit hooks.
+Types:
+- `feat`: New feature
+- `fix`: Bug fix
+- `docs`: Documentation changes
+- `style`: Code style changes (formatting, etc.)
+- `refactor`: Code refactoring
+- `test`: Test additions or modifications
+- `chore`: Build process or auxiliary tool changes
 
-## 🔍 Pull Request Process
+Example:
+```
+feat(auth): implement biometric authentication
 
-1. Ensure any install or build dependencies are removed before the end of the layer when doing a build.
-2. Update the README.md with details of changes to the interface, including new environment variables, exposed ports, useful file locations, and container parameters.
-3. Increase the version numbers in any examples files and the README.md to the new version that this Pull Request would represent. The versioning scheme we use is [SemVer](http://semver.org/).
-4. You may merge the Pull Request in once you have the sign-off of two other developers, or if you do not have permission to do that, you may request the second reviewer to merge it for you.
+Added Touch ID and Face ID support for user authentication.
+Includes fallback to password if biometric fails.
 
-## 🐛 Reporting Bugs
+Closes #123
+```
 
-Please use GitHub Issues to report bugs. Include the following information:
+### Pull Request Process
 
-- **Description**: A clear and concise description of the bug
-- **Steps to Reproduce**: Steps to reproduce the behavior
-- **Expected Behavior**: What you expected to happen
-- **Actual Behavior**: What actually happens
-- **Screenshots**: If applicable, add screenshots to help explain your problem
-- **Environment**: Device, iOS version, Xcode version, etc.
-- **Additional Context**: Any other relevant information
+1. **Update documentation** if needed
+2. **Add tests** for new functionality
+3. **Run the test suite** and ensure all tests pass
+4. **Run SwiftLint** and fix any issues
+5. **Update the CHANGELOG** if making significant changes
+6. **Submit your PR** with a clear description
 
-## 🚀 Feature Requests
+### Pull Request Checklist
 
-We welcome feature requests! Please open an issue and label it as "enhancement". Include:
+- [ ] Code follows project style guidelines
+- [ ] Self-review completed
+- [ ] Comments added for complex code
+- [ ] Documentation updated
+- [ ] No new warnings introduced
+- [ ] Tests added/updated and passing
+- [ ] CHANGELOG updated (if applicable)
 
-- A clear and descriptive title
-- A detailed description of the feature
-- The motivation behind the feature
-- Any alternative solutions or features you've considered
-- Any additional context or screenshots
+## Project Structure
 
-## 👀 Code Review Process
+```
+ZiroFit/
+├── ZiroFit/              # Main application
+│   ├── Models/           # Data models
+│   ├── Views/            # SwiftUI views
+│   ├── ViewModels/       # ViewModels (MVVM)
+│   ├── Services/         # Services (Auth, Sync, etc.)
+│   ├── Utils/            # Utility functions
+│   └── Config/           # Configuration files
+├── ZiroFitTests/         # Unit tests
+├── ZiroFitUITests/       # UI tests
+└── fastlane/             # Fastlane configuration
+```
 
-1. A maintainer will review your PR and provide feedback
-2. You may be asked to make changes
-3. Once approved, a maintainer will merge your PR
-4. Your changes will be included in the next release
+## Code Review Process
 
-## 📝 License
+1. All PRs require at least one approval
+2. CI checks must pass
+3. Code coverage should not decrease
+4. Address all review comments
+5. Keep PRs focused and reasonably sized
 
-By contributing, you agree that your contributions will be licensed under the project's [MIT License](LICENSE).
+## Architecture Guidelines
 
-## 🙏 Thank You!
+### MVVM Pattern
 
-Your contributions make ZiroFit better for everyone. Thank you for taking the time to contribute!
+- **Models**: Pure data structures
+- **Views**: SwiftUI views, minimal logic
+- **ViewModels**: Business logic, state management
+
+### Offline-First
+
+- Use WatermelonDB for local storage
+- Implement optimistic UI updates
+- Sync with backend when online
+- Handle conflicts gracefully
+
+### Best Practices
+
+- Use async/await for asynchronous code
+- Implement proper error handling
+- Add haptic feedback for user interactions
+- Support dark mode
+- Follow accessibility guidelines
+- Write self-documenting code
+
+## Testing Guidelines
+
+### Unit Tests
+
+- Test business logic thoroughly
+- Mock external dependencies
+- Use descriptive test names
+- Follow Arrange-Act-Assert pattern
+
+### UI Tests
+
+- Test critical user flows
+- Keep tests independent
+- Use accessibility identifiers
+- Test on multiple devices/orientations
+
+## Need Help?
+
+- Check existing issues and PRs
+- Ask questions in discussions
+- Review the documentation
+- Contact maintainers
+
+## Code of Conduct
+
+Please read and follow our [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+By contributing, you agree that your contributions will be licensed under the MIT License.

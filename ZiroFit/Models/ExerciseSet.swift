@@ -1,19 +1,29 @@
 import Foundation
 import WatermelonDB
 
-final class ExerciseSet: Model {
+final class ExerciseSet: Model, Identifiable {
     static var table: String { "exercise_sets" }
     
     @field var exerciseLogId: String
     @field var setNumber: Int
+    @field var orderIndex: Int
     @field var weightKg: Double?
     @field var reps: Int?
     @field var rpe: Double?
+    @field var setTypeRaw: String
     @field var notes: String?
     @field var completedAt: Double
+    @field var deletedAt: Double?
     
     // Relationships
     @lazy var exerciseLog = belongsTo(ClientExerciseLog.self, "exercise_log_id")
+    
+    enum SetType: String, CaseIterable, Codable {
+        case warmup
+        case working
+        case dropset
+        case failure
+    }
     
     // Computed properties
     var volume: Double? {
@@ -26,24 +36,46 @@ final class ExerciseSet: Model {
         return rpe.map { $0 / 10.0 }
     }
     
+    var weight: Double {
+        get { weightKg ?? 0 }
+        set { weightKg = newValue }
+    }
+    
+    var order: Int {
+        get { max(orderIndex, setNumber) }
+        set {
+            orderIndex = newValue
+            setNumber = newValue
+        }
+    }
+    
+    var type: SetType {
+        get { SetType(rawValue: setTypeRaw) ?? .working }
+        set { setTypeRaw = newValue.rawValue }
+    }
+    
     // MARK: - Initialization
     
     init(
         exerciseLogId: String,
-        setNumber: Int,
-        weightKg: Double? = nil,
+        order: Int,
+        weight: Double? = nil,
         reps: Int? = nil,
         rpe: Double? = nil,
         notes: String? = nil,
+        type: SetType = .working,
         completedAt: Double = Date().timeIntervalSince1970
     ) {
         self.exerciseLogId = exerciseLogId
-        self.setNumber = setNumber
-        self.weightKg = weightKg
+        self.setNumber = order
+        self.orderIndex = order
+        self.weightKg = weight
         self.reps = reps
         self.rpe = rpe
         self.notes = notes
+        self.setTypeRaw = type.rawValue
         self.completedAt = completedAt
+        self.deletedAt = nil
     }
     
     // MARK: - WatermelonDB
@@ -53,22 +85,28 @@ final class ExerciseSet: Model {
         
         exerciseLogId = unsafeData["exercise_log_id"] as? String ?? ""
         setNumber = unsafeData["set_number"] as? Int ?? 0
+        orderIndex = unsafeData["order_index"] as? Int ?? setNumber
         weightKg = unsafeData["weight_kg"] as? Double
         reps = unsafeData["reps"] as? Int
         rpe = unsafeData["rpe"] as? Double
+        setTypeRaw = unsafeData["set_type"] as? String ?? SetType.working.rawValue
         notes = unsafeData["notes"] as? String
         completedAt = unsafeData["completed_at"] as? Double ?? Date().timeIntervalSince1970
+        deletedAt = unsafeData["deleted_at"] as? Double
     }
     
     override func encode() -> [String: Any] {
         var dict = super.encode()
         dict["exercise_log_id"] = exerciseLogId
         dict["set_number"] = setNumber
+        dict["order_index"] = orderIndex
         dict["weight_kg"] = weightKg
         dict["reps"] = reps
         dict["rpe"] = rpe
+        dict["set_type"] = setTypeRaw
         dict["notes"] = notes
         dict["completed_at"] = completedAt
+        dict["deleted_at"] = deletedAt
         return dict
     }
     
@@ -77,19 +115,21 @@ final class ExerciseSet: Model {
     @discardableResult
     static func create(
         exerciseLogId: String,
-        setNumber: Int,
-        weightKg: Double? = nil,
+        order: Int,
+        weight: Double? = nil,
         reps: Int? = nil,
         rpe: Double? = nil,
-        notes: String? = nil
+        notes: String? = nil,
+        type: SetType = .working
     ) async throws -> ExerciseSet {
         let exerciseSet = ExerciseSet(
             exerciseLogId: exerciseLogId,
-            setNumber: setNumber,
-            weightKg: weightKg,
+            order: order,
+            weight: weight,
             reps: reps,
             rpe: rpe,
-            notes: notes
+            notes: notes,
+            type: type
         )
         
         try await exerciseSet.save()
@@ -97,15 +137,22 @@ final class ExerciseSet: Model {
     }
     
     func update(
-        weightKg: Double? = nil,
+        order: Int? = nil,
+        weight: Double? = nil,
         reps: Int? = nil,
         rpe: Double? = nil,
-        notes: String? = nil
+        notes: String? = nil,
+        type: SetType? = nil
     ) async throws -> ExerciseSet {
-        if let weightKg = weightKg { self.weightKg = weightKg }
+        if let order = order {
+            self.setNumber = order
+            self.orderIndex = order
+        }
+        if let weight = weight { self.weightKg = weight }
         if let reps = reps { self.reps = reps }
         if let rpe = rpe { self.rpe = rpe }
         if let notes = notes { self.notes = notes }
+        if let type = type { self.setTypeRaw = type.rawValue }
         
         try await save()
         return self
@@ -146,6 +193,11 @@ final class ExerciseSet: Model {
     
     func getExerciseLog() async throws -> ClientExerciseLog? {
         return try await exerciseLog.fetch()
+    }
+    
+    func markAsDeleted() async throws {
+        deletedAt = Date().timeIntervalSince1970
+        try await delete()
     }
     
     // MARK: - Progress Tracking

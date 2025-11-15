@@ -58,7 +58,7 @@ final class ExerciseLogViewModel: ObservableObject {
                 exercise = try await exerciseLog.exercise.fetch()
                 
                 // Load sets for this exercise log
-                sets = try await exerciseLog.sets.fetch()
+                sets = try await exerciseLog.exerciseSets.fetch()
                     .sorted { $0.order < $1.order }
                 
                 isLoading = false
@@ -138,7 +138,7 @@ final class ExerciseLogViewModel: ObservableObject {
     func prepareForEdit(_ set: ExerciseSet) {
         selectedSet = set
         weight = String(format: "%.1f", set.weight)
-        reps = "\(set.reps)"
+        reps = "\(set.reps ?? 0)"
         rpe = set.rpe ?? 0
         notes = set.notes ?? ""
         setType = set.type
@@ -187,7 +187,7 @@ final class ExerciseLogViewModel: ObservableObject {
                     exerciseLogId: exerciseLog.id,
                     order: order,
                     weight: set.weight,
-                    reps: set.reps,
+                    reps: set.reps ?? 0,
                     rpe: set.rpe,
                     notes: set.notes,
                     type: set.type
@@ -204,12 +204,12 @@ final class ExerciseLogViewModel: ObservableObject {
     // MARK: - Helpers
     
     var totalVolume: Double {
-        sets.reduce(0) { $0 + ($1.weight * Double($1.reps)) }
+        sets.reduce(0) { $0 + ($1.weight * Double($1.reps ?? 0)) }
     }
     
     var averageIntensity: Double {
         guard !sets.isEmpty else { return 0 }
-        return sets.reduce(0) { $0 + $1.intensity } / Double(sets.count)
+        return sets.reduce(0) { $0 + ($1.intensity ?? 0) } / Double(sets.count)
     }
     
     var suggestedNextWeight: Double? {

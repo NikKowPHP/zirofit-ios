@@ -194,6 +194,7 @@ struct CreateBookingView: View {
                 )
             }
             
+            HapticFeedback.success.generate()
             dismiss()
         } catch {
             viewModel.error = error
