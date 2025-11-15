@@ -59,144 +59,125 @@ final class ApiService {
     
     // MARK: - Public Methods
     
-    // MARK: - Workout Sessions
+    // MARK: - Workout Sessions (CRUD only - sync handled by SyncService)
     
     func fetchWorkoutSessions() async throws -> [WorkoutSession] {
         guard let userId = authService.currentUser?.id else {
             throw ApiError.unauthorized
         }
         
-        // First try to get from local database
-        let localSessions: [WorkoutSession] = try await database.collections.get(table: "workout_sessions")
+        // Always return from local database (sync is handled by SyncService)
+        return try await database.collections.get(table: "workout_sessions")
             .query(where: ["client_id == ? OR trainer_id == ?", userId, userId])
             .orderBy("start_time", isDescending: true)
             .fetchAll()
-        
-        // If online, try to sync with remote
-        if networkMonitor.isConnected {
-            do {
-                let remoteSessions: [WorkoutSession] = try await client.database
-                    .from("workout_sessions")
-                    .select()
-                    .or("client_id.eq.\(userId),trainer_id.eq.\(userId)")
-                    .order("start_time", ascending: false)
-                    .execute()
-                    .value
-                
-                // Update local database
-                try await database.write { db in
-                    for session in remoteSessions {
-                        try db.insertOrUpdate(session, into: "workout_sessions")
-                    }
-                }
-                
-                return remoteSessions
-            } catch {
-                // If we can't fetch from remote but have local data, return that
-                if !localSessions.isEmpty {
-                    return localSessions
-                }
-                throw mapError(error)
-            }
-        }
-        
-        return localSessions
     }
     
     func createWorkoutSession(_ session: WorkoutSession) async throws -> WorkoutSession {
-        // First save locally
+        // Save locally first (offline-first)
         try await session.save()
         
-        // If online, try to sync with remote
+        // Queue operation for sync
+        try await queueOperation(.create, entity: "workout_sessions", data: session.encode())
+        
+        // Trigger sync if online
         if networkMonitor.isConnected {
-            do {
-                let createdSession: WorkoutSession = try await client.database
-                    .from("workout_sessions")
-                    .insert(session.toDictionary())
-                    .select()
-                    .single()
-                    .execute()
-                    .value
-                
-                // Update local database with server-generated fields
-                try await database.write { db in
-                    try db.insertOrUpdate(createdSession, into: "workout_sessions")
-                }
-                
-                return createdSession
-            } catch {
-                // If we're offline, queue the operation for later sync
-                try await queueOperation(.create, entity: "workout_sessions", data: session.toDictionary())
-                return session
+            Task {
+                await SyncService.shared.sync()
             }
-        } else {
-            // Queue for sync when back online
-            try await queueOperation(.create, entity: "workout_sessions", data: session.toDictionary())
-            return session
+        }
+        
+        return session
+    }
+    
+    func updateWorkoutSession(_ session: WorkoutSession) async throws -> WorkoutSession {
+        // Update locally first
+        try await session.save()
+        
+        // Queue operation for sync
+        try await queueOperation(.update, entity: "workout_sessions", data: session.encode())
+        
+        // Trigger sync if online
+        if networkMonitor.isConnected {
+            Task {
+                await SyncService.shared.sync()
+            }
+        }
+        
+        return session
+    }
+    
+    func deleteWorkoutSession(_ session: WorkoutSession) async throws {
+        // Delete locally first
+        try await session.delete()
+        
+        // Queue operation for sync
+        try await queueOperation(.delete, entity: "workout_sessions", data: ["id": session.id])
+        
+        // Trigger sync if online
+        if networkMonitor.isConnected {
+            Task {
+                await SyncService.shared.sync()
+            }
         }
     }
     
-    // MARK: - Exercises
+    // MARK: - Exercises (CRUD only - sync handled by SyncService)
     
     func fetchExercises() async throws -> [Exercise] {
-        // First try to get from local database
-        let localExercises: [Exercise] = try await database.collections.get(table: "exercises")
+        // Always return from local database (sync is handled by SyncService)
+        return try await database.collections.get(table: "exercises")
             .query()
             .orderBy("name")
             .fetchAll()
-        
-        // If online, try to sync with remote
-        if networkMonitor.isConnected {
-            do {
-                let remoteExercises: [Exercise] = try await client.database
-                    .from("exercises")
-                    .select()
-                    .order("name")
-                    .execute()
-                    .value
-                
-                // Update local database
-                try await database.write { db in
-                    for exercise in remoteExercises {
-                        try db.insertOrUpdate(exercise, into: "exercises")
-                    }
-                }
-                
-                return remoteExercises
-            } catch {
-                // If we can't fetch from remote but have local data, return that
-                if !localExercises.isEmpty {
-                    return localExercises
-                }
-                throw mapError(error)
-            }
-        }
-        
-        return localExercises
     }
     
-    // MARK: - Sync
-    
-    func sync() async throws {
-        guard networkMonitor.isConnected else {
-            throw ApiError.offline
+    func createExercise(_ exercise: Exercise) async throws -> Exercise {
+        // Save locally first
+        try await exercise.save()
+        
+        // Queue operation for sync
+        try await queueOperation(.create, entity: "exercises", data: exercise.encode())
+        
+        // Trigger sync if online
+        if networkMonitor.isConnected {
+            Task {
+                await SyncService.shared.sync()
+            }
         }
         
-        // Process pending operations
-        try await processPendingOperations()
+        return exercise
+    }
+    
+    func updateExercise(_ exercise: Exercise) async throws -> Exercise {
+        // Update locally first
+        try await exercise.save()
         
-        // Perform full sync of all entities
-        try await withThrowingTaskGroup(of: Void.self) { group in
-            // Sync exercises first as they're referenced by other entities
-            group.addTask { try await self.fetchExercises() }
-            
-            // Then sync other entities in parallel
-            if let userId = self.authService.currentUser?.id {
-                group.addTask { _ = try await self.fetchWorkoutSessions() }
-                // Add more sync tasks as needed
+        // Queue operation for sync
+        try await queueOperation(.update, entity: "exercises", data: exercise.encode())
+        
+        // Trigger sync if online
+        if networkMonitor.isConnected {
+            Task {
+                await SyncService.shared.sync()
             }
-            
-            try await group.waitForAll()
+        }
+        
+        return exercise
+    }
+    
+    func deleteExercise(_ exercise: Exercise) async throws {
+        // Delete locally first
+        try await exercise.delete()
+        
+        // Queue operation for sync
+        try await queueOperation(.delete, entity: "exercises", data: ["id": exercise.id])
+        
+        // Trigger sync if online
+        if networkMonitor.isConnected {
+            Task {
+                await SyncService.shared.sync()
+            }
         }
     }
     
@@ -255,57 +236,7 @@ final class ApiService {
         }
     }
     
-    private func processPendingOperations() async throws {
-        let operations: [PendingOperation] = try await database.collections.get(table: "pending_operations")
-            .query()
-            .orderBy("createdAt")
-            .fetchAll()
-        
-        for operation in operations {
-            do {
-                switch operation.type {
-                case .create:
-                    _ = try await client.database
-                        .from(operation.entity)
-                        .insert(operation.data)
-                        .execute()
-                    
-                case .update:
-                    if let id = operation.data["id"] as? String {
-                        _ = try await client.database
-                            .from(operation.entity)
-                            .update(operation.data)
-                            .eq("id", value: id)
-                            .execute()
-                    }
-                    
-                case .delete:
-                    if let id = operation.data["id"] as? String {
-                        _ = try await client.database
-                            .from(operation.entity)
-                            .delete()
-                            .eq("id", value: id)
-                            .execute()
-                    }
-                }
-                
-                // Remove the operation if successful
-                try await database.write { db in
-                    try db.execute(sql: "DELETE FROM pending_operations WHERE id = ?", arguments: [operation.id])
-                }
-                
-            } catch {
-                // If we get a 4xx error, the operation is invalid and should be removed
-                if let error = error as? URLError, (400...499).contains(error.errorCode) {
-                    try await database.write { db in
-                        try db.execute(sql: "DELETE FROM pending_operations WHERE id = ?", arguments: [operation.id])
-                    }
-                }
-                // For other errors, keep the operation and try again later
-                throw error
-            }
-        }
-    }
+    // Note: processPendingOperations removed - sync is now handled by SyncService
     
     private func mapError(_ error: Error) -> ApiError {
         let nsError = error as NSError
@@ -364,3 +295,4 @@ private class NetworkMonitor: ObservableObject {
         monitor.cancel()
     }
 }
+

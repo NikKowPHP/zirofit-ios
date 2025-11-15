@@ -184,6 +184,31 @@ class Database {
                     foreignKeys: [
                         ForeignKey(column: "client_id", referencedTable: "users", onDelete: .cascade)
                     ]
+                ),
+                
+                // Bookings table
+                Table(
+                    name: "bookings",
+                    columns: [
+                        Column(name: "client_id", type: .string, isIndexed: true, isOptional: false),
+                        Column(name: "trainer_id", type: .string, isIndexed: true, isOptional: false),
+                        Column(name: "workout_session_id", type: .string, isIndexed: true, isOptional: true),
+                        Column(name: "title", type: .string, isIndexed: true, isOptional: false),
+                        Column(name: "description", type: .string, isOptional: true),
+                        Column(name: "start_time", type: .number, isIndexed: true, isOptional: false),
+                        Column(name: "end_time", type: .number, isIndexed: true, isOptional: false),
+                        Column(name: "status", type: .string, isOptional: false, defaultValue: .string("SCHEDULED")),
+                        Column(name: "location", type: .string, isOptional: true),
+                        Column(name: "notes", type: .string, isOptional: true),
+                        Column(name: "created_at", type: .number, isIndexed: true),
+                        Column(name: "updated_at", type: .number, isIndexed: true)
+                    ],
+                    primaryKey: "id",
+                    foreignKeys: [
+                        ForeignKey(column: "client_id", referencedTable: "users", onDelete: .cascade),
+                        ForeignKey(column: "trainer_id", referencedTable: "users", onDelete: .cascade),
+                        ForeignKey(column: "workout_session_id", referencedTable: "workout_sessions", onDelete: .setNull)
+                    ]
                 )
             ]
         )

@@ -28,4 +28,13 @@ enum AppConfig {
         }
         return secret
     }()
+    
+    static let backendApiUrl: String = {
+        // If BACKEND_API_URL is set, use it; otherwise default to Supabase URL
+        if let url = infoDictionary["BACKEND_API_URL"] as? String, !url.isEmpty {
+            return url
+        }
+        // Default to Supabase URL if no separate backend API URL is configured
+        return supabaseUrl
+    }()
 }

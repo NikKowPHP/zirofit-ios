@@ -3,6 +3,7 @@
 [![Swift](https://img.shields.io/badge/Swift-5.5-orange.svg)](https://swift.org/)
 [![Platform](https://img.shields.io/badge/Platform-iOS%2015+-blue.svg)](https://developer.apple.com/ios/)
 [![License](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
+[![Code of Conduct](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg)](CODE_OF_CONDUCT.md)
 
 ZiroFit is a fitness tracking application that helps users track their workouts, nutrition, and health metrics in one place.
 
