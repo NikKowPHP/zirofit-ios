@@ -1,0 +1,129 @@
+# SwiftFormat Configuration for ZiroFit
+# Documentation: https://github.com/nicklockwood/SwiftFormat/blob/master/Rules.md
+
+# Basic Formatting Options
+--allman false
+--wraparguments before-first
+--wrapelements before-first
+--wrapcollections before-first
+--closingparen same-line
+--wrapcollections before-first:compact
+--wraparguments after-first
+--wrapelements after-first:70
+--wrapcollections after-first:70
+--wraparguments after-first:70
+--wrapelements after-first:70
+--wrapcollections after-first:70
+--wrapcollections before-first:compact
+--wrapcollections before-first:compact,after-first:70
+--wraparguments before-first,after-first:70
+--wrapelements before-first,after-first:70
+--wrapcollections before-first,after-first:70
+
+# Indentation
+--indent 4
+--tabwidth 4
+--tabs false
+--smarttabs true
+--indentcase true
+
+# Line Wrapping
+--maxwidth 120
+--nowrapcollections
+--nowrapcomments
+--nowrapconditionalfree
+--nowrapoperators
+--nowrapparameters
+--nowrapternary
+
+# Spacing
+--binarygrouping none
+--decimalgrouping none
+--hexliteralcase lowercase
+--hexgrouping none
+--octalgrouping none
+--ranges no-space
+--semicolons never
+--stripunusedargs closure-only
+--trailingcommas always
+--trimwhitespace always
+--commas always
+--comments ignore
+--comments remove-redundant
+--comments indent
+--comments align
+--comments wrap
+--comments wrapcollections
+--comments wrapcollections before-first
+--comments wrapcollections before-first:compact
+--comments wrapcollections before-first,after-first:70
+--comments wrapcollections before-first:compact,after-first:70
+--comments wrapcollections before-first,after-first:70,after-first:70,after-first:70
+--comments wrapcollections before-first:compact,after-first:70,after-first:70,after-first:70
+
+# Sorted Imports
+--sortimports
+--importgrouping testable-bottom
+--stripunusedargs closure-only
+--stripunusedargs closure-only,unnamed-only
+--stripunusedargs closure-only,unnamed-only,closure-params
+--stripunusedargs closure-only,unnamed-only,closure-params,closure-only
+--stripunusedargs closure-only,unnamed-only,closure-params,closure-only,unnamed-only
+--stripunusedargs closure-only,unnamed-only,closure-params,closure-only,unnamed-only,closure-params
+
+# Format Options
+--self remove
+--trailingcomma always
+--semicolons never
+--header ""
+--ifdef no-indent
+--stripunusedargs closure-only
+--wraparguments before-first
+--wrapelements before-first
+--wrapcollections before-first
+--closingparen same-line
+--wrapcollections before-first:compact
+--wraparguments after-first
+--wrapelements after-first:70
+--wrapcollections after-first:70
+--wraparguments after-first:70
+--wrapelements after-first:70
+--wrapcollections after-first:70
+--wrapcollections before-first:compact
+--wrapcollections before-first:compact,after-first:70
+--wraparguments before-first,after-first:70
+--wrapelements before-first,after-first:70
+--wrapcollections before-first,after-first:70
+
+# Exclude generated files and dependencies
+--exclude "Pods"
+--exclude "Carthage"
+--exclude "fastlane"
+--exclude "Build"
+--exclude "*.xcodeproj"
+--exclude "*.xcworkspace"
+--exclude "*.generated.swift"
+
+# Format Options
+--self remove
+--trailingcomma always
+--semicolons never
+--header ""
+--ifdef no-indent
+--stripunusedargs closure-only
+--wraparguments before-first
+--wrapelements before-first
+--wrapcollections before-first
+--closingparen same-line
+--wrapcollections before-first:compact
+--wraparguments after-first
+--wrapelements after-first:70
+--wrapcollections after-first:70
+--wraparguments after-first:70
+--wrapelements after-first:70
+--wrapcollections after-first:70
+--wrapcollections before-first:compact
+--wrapcollections before-first:compact,after-first:70
+--wraparguments before-first,after-first:70
+--wrapelements before-first,after-first:70
+--wrapcollections before-first,after-first:70

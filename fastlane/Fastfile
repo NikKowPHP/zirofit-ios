@@ -1,0 +1,294 @@
+# This file contains the Fastlane configuration for ZiroFit
+# Documentation: https://docs.fastlane.tools
+
+default_platform(:ios)
+
+platform :ios do
+  # General configuration
+  before_all do
+    setup_ci if ENV['CI']
+    ensure_git_status_clean unless ENV['SKIP_GIT_CLEAN_CHECK']
+  end
+
+  # Run all tests
+  desc 'Run all tests'
+  lane :test do |options|
+    run_tests(
+      scheme: 'ZiroFit',
+      devices: [
+        'iPhone 15',
+        'iPhone SE (3rd generation)'
+      ],
+      code_coverage: true,
+      output_directory: 'fastlane/test_output',
+      output_types: 'html,junit',
+      output_files: 'report.html,report.junit',
+      disable_xcpretty: false,
+      xcargs: '-parallel-testing-enabled YES -parallel-testing-worker-count 4',
+      fail_build: false
+    )
+  end
+
+  # Run unit tests
+  desc 'Run unit tests'
+  lane :unit_test do
+    run_tests(
+      scheme: 'ZiroFit',
+      only_testing: [
+        'ZiroFitTests/PermissionManagementViewModelTests',
+        'ZiroFitTests/Models',
+        'ZiroFitTests/Services'
+      ],
+      code_coverage: true,
+      output_directory: 'fastlane/test_output/unit_tests'
+    )
+  end
+
+  # Run UI tests
+  desc 'Run UI tests'
+  lane :ui_test do
+    run_tests(
+      scheme: 'ZiroFitUITests',
+      only_testing: [
+        'ZiroFitUITests/PermissionManagementUITests',
+        'ZiroFitUITests/PermissionManagementAdvancedUITests'
+      ],
+      devices: ['iPhone 15'],
+      output_directory: 'fastlane/test_output/ui_tests'
+    )
+  end
+
+  # Run visual regression tests
+  desc 'Run visual regression tests'
+  lane :visual_tests do
+    run_tests(
+      scheme: 'ZiroFitUITests',
+      only_testing: ['ZiroFitUITests/PermissionManagementVisualTests'],
+      devices: ['iPhone 15'],
+      output_directory: 'fastlane/test_output/visual_tests',
+      xcargs: '-recordMode '
+    )
+  end
+
+  # Create screenshots for App Store
+  desc 'Generate localized screenshots'
+  lane :screenshots do
+    capture_screenshots(
+      scheme: 'ZiroFit',
+      output_directory: 'fastlane/screenshots',
+      devices: [
+        'iPhone 15',
+        'iPad Pro (12.9-inch) (6th generation)'
+      ],
+      languages: ['en-US', 'de-DE'],
+      clear_previous_screenshots: true,
+      skip_open_summary: true
+    )
+  end
+
+  # Build the app
+  desc 'Build the app'
+  lane :build do |options|
+    configuration = options[:configuration] || 'Release'
+    
+    build_app(
+      scheme: 'ZiroFit',
+      configuration: configuration,
+      export_method: 'app-store',
+      export_options: {
+        provisioningProfiles: {
+          'com.ziro.fit' => 'match AppStore com.ziro.fit'
+        }
+      },
+      output_directory: 'fastlane/builds',
+      output_name: 'ZiroFit.ipa',
+      silent: true,
+      clean: true
+    )
+  end
+
+  # Deploy to TestFlight
+  desc 'Deploy a new build to TestFlight'
+  lane :beta do |options|
+    build_number = latest_testflight_build_number(
+      api_key_path: 'fastlane/AppStore_ApiKey.json',
+      app_identifier: 'com.ziro.fit'
+    )
+    
+    increment_build_number(
+      build_number: build_number + 1,
+      xcodeproj: 'ZiroFit.xcodeproj'
+    )
+    
+    build_app(
+      scheme: 'ZiroFit',
+      export_method: 'app-store',
+      export_options: {
+        provisioningProfiles: {
+          'com.ziro.fit' => 'match AppStore com.ziro.fit'
+        }
+      }
+    )
+    
+    upload_to_testflight(
+      api_key_path: 'fastlane/AppStore_ApiKey.json',
+      skip_waiting_for_build_processing: true,
+      skip_submission: true,
+      notify_external_testers: false
+    )
+  end
+
+  # Release a new version to the App Store
+  desc 'Deploy a new version to the App Store'
+  lane :release do |options|
+    version = options[:version] || prompt(text: 'Enter the new version number:')
+    
+    # Update version number
+    increment_version_number(
+      version_number: version,
+      xcodeproj: 'ZiroFit.xcodeproj'
+    )
+    
+    # Build and upload
+    build_app(
+      scheme: 'ZiroFit',
+      export_method: 'app-store',
+      export_options: {
+        provisioningProfiles: {
+          'com.ziro.fit' => 'match AppStore com.ziro.fit'
+        }
+      }
+    )
+    
+    upload_to_app_store(
+      api_key_path: 'fastlane/AppStore_ApiKey.json',
+      skip_metadata: false,
+      skip_screenshots: false,
+      skip_app_version_update: false,
+      force: true,
+      precheck_include_in_app_purchases: false
+    )
+  end
+
+  # Run code quality checks
+  desc 'Run code quality checks'
+  lane :quality do
+    # Run SwiftLint
+    swiftlint(
+      mode: :lint,
+      config_file: '.swiftlint.yml',
+      strict: true,
+      ignore_exit_status: false
+    )
+    
+    # Run SwiftFormat
+    swiftformat(
+      path: 'ZiroFit',
+      config: '.swiftformat',
+      swiftversion: '5.5',
+      verbose: true
+    )
+  end
+
+  # Run all checks before submitting a PR
+  desc 'Run all checks before submitting a PR'
+  lane :pr_checks do
+    # Ensure code is properly formatted
+    swiftformat(
+      path: 'ZiroFit',
+      config: '.swiftformat',
+      lint: true
+    )
+    
+    # Run unit tests
+    unit_test
+    
+    # Run UI tests
+    ui_test
+    
+    # Run visual tests
+    visual_tests
+    
+    # Check code coverage
+    slather(
+      build_directory: 'fastlane/test_output',
+      output_directory: 'fastlane/coverage',
+      scheme: 'ZiroFit',
+      proj: 'ZiroFit.xcodeproj',
+      html: true,
+      json: true,
+      cobertura_xml: true,
+      ignore: [
+        '**/Pods/**',
+        '**/Tests/**',
+        '**/fastlane/**',
+        '**/Generated/**',
+        '**/Resources/**'
+      ]
+    )
+    
+    # Check minimum coverage
+    slather(
+      build_directory: 'fastlane/test_output',
+      scheme: 'ZiroFit',
+      proj: 'ZiroFit.xcodeproj',
+      minimum_coverage: 80,
+      ignore: [
+        '**/Pods/**',
+        '**/Tests/**',
+        '**/fastlane/**',
+        '**/Generated/**',
+        '**/Resources/**'
+      ]
+    )
+  end
+  
+  # Helper lane to setup CI environment
+  private_lane :setup_ci do
+    # Install required Ruby gems
+    sh('bundle install')
+    
+    # Install CocoaPods
+    cocoapods(
+      clean: true,
+      podfile: 'Podfile',
+      try_repo_update_on_error: true
+    )
+    
+    # Install certificates and profiles
+    match(
+      type: 'appstore',
+      readonly: true,
+      keychain_name: 'login.keychain',
+      keychain_password: ENV['KEYCHAIN_PASSWORD']
+    )
+  end
+end
+
+# Helper method to run tests with common options
+def run_tests(options)
+  scan(
+    scheme: options[:scheme],
+    device: options[:devices] || ['iPhone 15'],
+    only_testing: options[:only_testing],
+    code_coverage: options[:code_coverage] || false,
+    output_directory: options[:output_directory] || 'fastlane/test_output',
+    output_types: options[:output_types] || 'junit',
+    output_files: options[:output_files] || 'report.junit',
+    include_simulator_logs: true,
+    disable_xcpretty: options[:disable_xcpretty] || false,
+    xcargs: options[:xcargs] || '',
+    fail_build: options[:fail_build] != false,
+    reset_simulator: true,
+    clean: true,
+    buildlog_path: 'fastlane/logs',
+    result_bundle: true,
+    skip_detect_devices: false,
+    skip_build: options[:skip_build] || false,
+    xcodebuild_formatter: 'xcbeautify',
+    formatter: 'xcbeautify',
+    xcpretty_args: '--color',
+    derived_data_path: 'fastlane/DerivedData',
+    test_without_building: options[:test_without_building] || false
+  )
+end
